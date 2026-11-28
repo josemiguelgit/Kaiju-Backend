@@ -1,5 +1,14 @@
 # Kaiju Backend
 
+Asignatura: DSY1105 · Desarrollo de Aplicaciones Móviles · Duoc UC 
+
+## Integrantes
+
+- José Miguel Ibarra Vyhmeister jo.ibarrav@duocuc.cl
+- Vicente Markov vi.markov@duocuc.cl
+
+
+
 Backend REST desarrollado para **Kaiju**, una aplicación Android destinada a la gestión de inventario de una tienda de ropa.
 
 El sistema permite autenticar usuarios, administrar sus cuentas y controlar el acceso según sus roles. Está desarrollado con Node.js y Express, utiliza PostgreSQL para almacenar la información y JWT para la autenticación.
