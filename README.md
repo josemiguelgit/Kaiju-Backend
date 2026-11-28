@@ -66,41 +66,248 @@ Kaiju-Backend/
 | Middleware | Verifica los tokens JWT y permisos. |
 | Config | Configura la conexión con PostgreSQL. |
 
-## 3. Requisitos previos
+## 3. Instalación del entorno
 
-Para ejecutar el proyecto se necesita:
+Kaiju-Backend es una aplicación multiplataforma desarrollada con Node.js y Express, compatible con Windows, Linux y macOS. Este instructivo describe el procedimiento de instalación y configuración utilizando Ubuntu 24.04 LTS, sistema operativo empleado durante el desarrollo y despliegue del proyecto en AWS EC2. En otros sistemas operativos, los pasos de instalación de Node.js y PostgreSQL pueden variar.
 
-- Node.js y npm.
-- PostgreSQL.
-- Git.
-- Una base de datos PostgreSQL y un usuario con permisos sobre ella.
+### 3.1. Actualizar Ubuntu
 
-El proyecto puede ejecutarse localmente o desplegarse en un servidor Ubuntu.
+Actualizar la lista de paquetes disponibles:
 
-## 4. Instalación
+```bash
+sudo apt update
+```
 
-### 4.1. Clonar el repositorio
+Actualizar los paquetes instalados:
+
+```bash
+sudo apt upgrade -y
+```
+
+### 3.2. Instalar Git
+
+Ejecutar:
+
+```bash
+sudo apt install git -y
+```
+
+Verificar:
+
+```bash
+git --version
+```
+
+Git permitirá descargar el código del repositorio y obtener actualizaciones.
+
+### 3.3. Instalar curl
+
+Ejecutar:
+
+```bash
+sudo apt install curl -y
+```
+
+Verificar:
+
+```bash
+curl --version
+```
+
+### 3.4. Instalar Node.js y npm
+
+Se utilizará NVM (*Node Version Manager*) para instalar Node.js.
+
+Primero, instalar NVM siguiendo el instalador oficial:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+```
+
+Recargar la configuración de la terminal:
+
+```bash
+source ~/.bashrc
+```
+
+Verificar que NVM esté disponible:
+
+```bash
+nvm --version
+```
+
+Instalar la versión LTS de Node.js:
+
+```bash
+nvm install --lts
+```
+
+Configurar esa versión como predeterminada:
+
+```bash
+nvm alias default 'lts/*'
+```
+
+Verificar las instalaciones:
+
+```bash
+node --version
+```
+
+```bash
+npm --version
+```
+
+npm se instala junto con Node.js, por lo que no es necesario instalarlo por separado.
+
+### 3.5. Instalar PostgreSQL
+
+Ejecutar:
+
+```bash
+sudo apt install postgresql postgresql-contrib -y
+```
+
+Habilitar e iniciar el servicio:
+
+```bash
+sudo systemctl enable --now postgresql
+```
+
+Verificar su estado:
+
+```bash
+sudo systemctl status postgresql
+```
+
+El resultado esperado es:
+
+```text
+Active: active (running)
+```
+
+Presionar `Q` para salir de la pantalla de estado.
+
+Comprobar la versión instalada:
+
+```bash
+psql --version
+```
+
+Con esto PostgreSQL estará instalado y disponible para configurar la base de datos.
+
+## 4. Descargar el backend
+
+Clonar el repositorio:
 
 ```bash
 git clone https://github.com/josemiguelgit/Kaiju-Backend.git
+```
+
+Ingresar a la carpeta:
+
+```bash
 cd Kaiju-Backend
 ```
 
-### 4.2. Instalar las dependencias
+Instalar las dependencias del proyecto:
 
 ```bash
-npm install
+npm ci
 ```
 
-### 4.3. Configurar las variables de entorno
+Este comando instala las dependencias definidas en `package.json`, utilizando las versiones registradas en `package-lock.json`.
 
-Crear el archivo `.env` a partir del ejemplo:
+Entre ellas se encuentran Express, pg, bcryptjs, jsonwebtoken y dotenv.
+
+No es necesario instalar estas librerías individualmente.
+
+## 5. Configurar PostgreSQL
+
+### 5.1. Ingresar a PostgreSQL
+
+Ejecutar:
+
+```bash
+sudo -u postgres psql
+```
+
+### 5.2. Crear el usuario
+
+```sql
+CREATE ROLE kaiju_user WITH LOGIN;
+```
+
+Asignar una contraseña:
+
+```sql
+\password kaiju_user
+```
+
+PostgreSQL solicitará ingresar y confirmar la contraseña.
+
+### 5.3. Crear la base de datos
+
+```sql
+CREATE DATABASE kaiju_db OWNER kaiju_user;
+```
+
+### 5.4. Verificar
+
+Listar las bases de datos:
+
+```sql
+\l
+```
+
+Listar los usuarios:
+
+```sql
+\du
+```
+
+Comprobar que existan:
+
+- `kaiju_db`: base de datos.
+- `kaiju_user`: usuario PostgreSQL.
+
+Salir:
+
+```sql
+\q
+```
+
+### 5.5. Crear las tablas
+
+Desde la carpeta `Kaiju-Backend`, ejecutar:
+
+```bash
+psql -h 127.0.0.1 -p 5432 -U kaiju_user -d kaiju_db -f src/database/CreacionTablas-Kaiju.sql
+```
+
+Ingresar la contraseña configurada para `kaiju_user`.
+
+Este script crea las tablas `roles` y `usuarios`, además de registrar los tres roles del sistema:
+
+- Administrador.
+- Encargado de inventario.
+- Vendedor.
+
+## 6. Configurar las variables de entorno
+
+Desde la raíz del proyecto, crear el archivo `.env`:
 
 ```bash
 cp .env.example .env
 ```
 
-Configurar las variables:
+Abrirlo:
+
+```bash
+nano .env
+```
+
+Configurar:
 
 ```dotenv
 PORT=3000
@@ -109,127 +316,126 @@ DB_HOST=127.0.0.1
 DB_PORT=5432
 DB_NAME=kaiju_db
 DB_USER=kaiju_user
-DB_PASSWORD=TU_PASSWORD_POSTGRESQL
+DB_PASSWORD=CONTRASEÑA_POSTGRESQL
 
-JWT_SECRET=TU_CLAVE_SECRETA_JWT
+JWT_SECRET=CLAVE_SECRETA_JWT
 JWT_EXPIRES_IN=2h
 
-ADMIN_PASSWORD=TU_PASSWORD_ADMINISTRADOR
+ADMIN_PASSWORD=CONTRASEÑA_ADMINISTRADOR
 ```
 
-`ADMIN_PASSWORD` se utiliza únicamente para crear el administrador inicial mediante el script correspondiente.
+Reemplazar:
 
-**Seguridad:** el archivo `.env` contiene credenciales y no debe publicarse en GitHub.
+- `CONTRASEÑA_POSTGRESQL`: contraseña asignada a `kaiju_user`.
+- `CLAVE_SECRETA_JWT`: valor aleatorio, largo y privado para firmar tokens.
+- `CONTRASEÑA_ADMINISTRADOR`: contraseña de al menos ocho caracteres para iniciar sesión como administrador.
 
-## 5. Configuración de PostgreSQL
-
-Crear la base de datos `kaiju_db` y el usuario PostgreSQL `kaiju_user`, otorgándole los permisos necesarios para crear y administrar las tablas.
-
-Luego ejecutar el script SQL:
+Para generar una clave JWT aleatoria desde Ubuntu, se puede ejecutar:
 
 ```bash
-psql -h localhost -U kaiju_user -d kaiju_db -f src/database/CreacionTablas-Kaiju.sql
+openssl rand -hex 32
 ```
 
-El script prepara las tablas:
+Copiar el resultado en `JWT_SECRET`.
 
-- `roles`: almacena los roles disponibles.
-- `usuarios`: almacena los usuarios, correos, contraseñas cifradas mediante hash, roles y estados de activación.
+Guardar el archivo con `Ctrl + O`, confirmar con `Enter` y salir con `Ctrl + X`.
 
-### Roles disponibles
+**Importante:** `.env` contiene información privada y no debe publicarse en GitHub.
 
-- Administrador.
-- Encargado de inventario.
-- Vendedor.
+## 7. Crear el administrador
 
-## 6. Crear el administrador inicial
-
-Después de configurar PostgreSQL y completar `ADMIN_PASSWORD` en `.env`, ejecutar:
+Con PostgreSQL configurado y las tablas creadas, ejecutar:
 
 ```bash
 node scripts/crear-admin.js
 ```
 
-Este script crea la cuenta inicial:
+El script registra el administrador inicial:
 
 ```text
+Nombre: Administrador Kaiju
 Correo: admin@kaiju.local
 Rol: Administrador
 ```
 
 La contraseña corresponde al valor configurado en `ADMIN_PASSWORD`.
 
-El script comprueba si la cuenta ya existe para evitar duplicarla.
+## 8. Ejecutar el backend
 
-## 7. Ejecutar el backend
-
-### Modo desarrollo
+Para desarrollo:
 
 ```bash
 npm run dev
 ```
 
-Utiliza Nodemon para reiniciar el servidor cuando se modifican sus archivos.
-
-### Modo normal
+Para ejecución normal:
 
 ```bash
 npm start
 ```
 
-Si la conexión funciona correctamente, aparecerán mensajes similares a:
+Si todo funciona correctamente, aparecerá:
 
 ```text
 PostgreSQL conectado correctamente
 Kaiju Backend ejecutándose en el puerto 3000
 ```
 
-La API estará disponible localmente en:
+### 8.1. Verificar el funcionamiento
+
+Mantener abierta la terminal donde se ejecuta Node.js.
+
+Abrir otra terminal y ejecutar:
+
+```bash
+curl -i http://127.0.0.1:3000/api/v1/health
+```
+
+La respuesta esperada es:
+
+```json
+{
+  "estado": "OK",
+  "servicio": "Kaiju Backend"
+}
+```
+
+### 8.2. Comprobar un endpoint protegido
+
+Ejecutar:
+
+```bash
+curl -i http://127.0.0.1:3000/api/v1/usuarios
+```
+
+El resultado esperado, si no se proporciona un token JWT, es:
 
 ```text
-http://localhost:3000
+HTTP/1.1 401 Unauthorized
 ```
 
-## 8. Endpoints de la API
+Este resultado confirma que el endpoint existe y que el backend está aplicando la autenticación correspondiente.
 
-### Autenticación
+## 9. Conexión desde Android
 
-| Método | Endpoint | Descripción |
-|---|---|---|
-| POST | `/api/v1/auth/login` | Autentica un usuario y devuelve un JWT. |
+Para conectar Kaiju Android con este backend:
 
-### Administración de usuarios
+1. Ejecutar el servidor Node.js.
+2. Identificar una dirección de red accesible desde el dispositivo Android.
+3. Configurar `KAIJU_BACKEND_URL` en el archivo `local.properties` de Android.
+4. Compilar y ejecutar la aplicación.
 
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/api/v1/usuarios` | Lista los usuarios registrados. |
-| GET | `/api/v1/usuarios/:id` | Obtiene un usuario por ID. |
-| POST | `/api/v1/usuarios` | Registra un usuario. |
-| PUT | `/api/v1/usuarios/:id` | Actualiza sus datos. |
-| DELETE | `/api/v1/usuarios/:id` | Desactiva un usuario. |
-| PATCH | `/api/v1/usuarios/:id/activar` | Reactiva un usuario. |
+Ejemplo para un backend ejecutándose en una computadora de la misma red:
 
-Los endpoints de administración requieren un JWT válido y el rol Administrador.
-
-### Estado del servicio
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/api/v1/health` | Comprueba el estado HTTP del servicio. |
-
-## 9. Autenticación y autorización
-
-El backend utiliza JWT para identificar a los usuarios autenticados.
-
-Al iniciar sesión correctamente, el servidor devuelve un token que debe enviarse en las solicitudes protegidas:
-
-```http
-Authorization: Bearer TOKEN_JWT
+```properties
+KAIJU_BACKEND_URL=http://IP_DEL_SERVIDOR:3000/
 ```
 
-El middleware verifica el token y los permisos correspondientes.
+El servidor debe permitir conexiones entrantes al puerto utilizado.
 
-Las contraseñas se almacenan mediante hashes generados con bcryptjs, en lugar de guardarse en texto plano.
+Para una instancia AWS EC2, debe utilizarse una dirección pública accesible y configurar adecuadamente su grupo de seguridad.
+
+**Seguridad:** el backend puede utilizar HTTP con cuentas ficticias en un entorno académico de pruebas. Para transmitir credenciales reales se debe configurar HTTPS.
 
 ## 10. Validaciones implementadas
 
